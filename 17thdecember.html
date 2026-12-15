@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cosmic Study — Space Aura 3D Scene</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040512;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .glass {
+      background: rgba(11, 15, 35, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(167, 139, 250, 0.22);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45);
+    }
+    .preset-btn.active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.55), rgba(56, 189, 248, 0.42));
+      border-color: rgba(196, 181, 253, 0.7);
+      color: #ffffff;
+    }
+    input[type="range"] {
+      accent-color: #a78bfa;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.45); }
+      50% { box-shadow: 0 0 16px 3px rgba(167, 139, 250, 0.55); }
+    }
+    .sound-active {
+      animation: pulseGlow 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Left Title & Subtle Caption -->
+  <div class="fixed top-3 left-3 sm:top-4 sm:left-4 z-20 pointer-events-none max-w-xs sm:max-w-sm">
+    <div class="glass rounded-2xl px-3.5 py-2.5 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_10px_#a78bfa]"></span>
+        <h1 class="text-xs sm:text-sm font-semibold tracking-wide text-violet-100">Cosmic Study &middot; Starlight Gaze</h1>
+      </div>
+      <p class="text-[11px] sm:text-xs text-slate-300/85 mt-1 leading-snug" id="scene-caption">
+        Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan
+      </p>
+    </div>
+  </div>
+
+  <!-- Top Right Sound & Atmosphere Controls -->
+  <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 flex flex-col items-end gap-2">
+    <div class="flex items-center gap-2">
+      <button id="sound-btn" type="button"
+        class="glass rounded-full px-3.5 py-2 text-xs sm:text-sm font-medium text-violet-100 hover:bg-violet-500/25 transition flex items-center gap-2 cursor-pointer">
+        <span id="sound-icon" aria-hidden="true">&#128263;</span>
+        <span id="sound-label">Space Sound: Off</span>
+      </button>
+      <button id="toggle-panel-btn" type="button" title="Atmosphere Settings"
+        class="glass rounded-full w-9 h-9 flex items-center justify-center text-sm text-violet-200 hover:bg-violet-500/25 transition cursor-pointer">
+        &#9881;
+      </button>
+    </div>
+
+    <div id="settings-panel" class="glass rounded-2xl p-3.5 w-60 hidden flex-col gap-3 text-xs">
+      <div>
+        <div class="flex justify-between text-slate-300 mb-1">
+          <span>Blush Intensity</span>
+          <span id="blush-val">85%</span>
+        </div>
+        <input id="blush-slider" type="range" min="0" max="100" value="85" class="w-full cursor-pointer" />
+      </div>
+      <div>
+        <div class="flex justify-between text-slate-300 mb-1">
+          <span>Star Twinkle</span>
+          <span id="twinkle-val">80%</span>
+        </div>
+        <input id="twinkle-slider" type="range" min="10" max="100" value="80" class="w-full cursor-pointer" />
+      </div>
+      <div>
+        <div class="flex justify-between text-slate-300 mb-1">
+          <span>Sound Volume</span>
+          <span id="vol-val">65%</span>
+        </div>
+        <input id="vol-slider" type="range" min="0" max="100" value="65" class="w-full cursor-pointer" />
+      </div>
+      <div class="flex items-center justify-between pt-1 border-t border-white/10">
+        <span class="text-slate-300">Auto Gentle Drift</span>
+        <button id="drift-btn" type="button"
+          class="px-2.5 py-1 rounded-full bg-violet-500/35 border border-violet-300/40 text-violet-100 text-[11px] font-medium cursor-pointer">
+          On
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Camera Presets Bar -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[95vw]">
+    <div class="glass rounded-full px-2 py-1.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
+      <button type="button" data-preset="overview"
+        class="preset-btn active whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-medium border border-transparent hover:bg-white/10 transition cursor-pointer">
+        Full Scene
+      </button>
+      <button type="button" data-preset="gaze"
+        class="preset-btn whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-medium border border-transparent hover:bg-white/10 transition cursor-pointer">
+        Eye-to-Eye
+      </button>
+      <button type="button" data-preset="overspecs"
+        class="preset-btn whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-medium border border-transparent hover:bg-white/10 transition cursor-pointer">
+        Over-Specs View
+      </button>
+      <button type="button" data-preset="book"
+        class="preset-btn whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-medium border border-transparent hover:bg-white/10 transition cursor-pointer">
+        Excretion Book
+      </button>
+      <button type="button" data-preset="corners"
+        class="preset-btn whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-medium border border-transparent hover:bg-white/10 transition cursor-pointer">
+        Starry Aura
+      </button>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // ==========================================
+      // 1. WEB AUDIO API: SPACE AURA SOUNDSCAPE
+      // ==========================================
+      let audioCtx = null;
+      let masterGain = null;
+      let soundOn = false;
+      let chimeTimer = null;
+      let soundVolume = 0.65;
+
+      function initAudio() {
+        if (audioCtx) return;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.0001;
+        masterGain.connect(audioCtx.destination);
+
+        // Deep cosmic pad (warm chord: C2, G2, D3, E3, B3)
+        const freqs = [65.41, 98.0, 146.83, 164.81, 246.94];
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+        filter.Q.value = 1.2;
+        filter.connect(masterGain);
+
+        // Slow LFO for cosmic breathing filter sweep
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = 0.08;
+        lfoGain.gain.value = 220;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        lfo.start();
+
+        freqs.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const oscGain = audioCtx.createGain();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.value = f;
+          osc.detune.value = (idx - 2) * 5;
+          oscGain.gain.value = 0.075 / (1 + idx * 0.25);
+          osc.connect(oscGain);
+          oscGain.connect(filter);
+          osc.start();
+        });
+      }
+
+      function playStarChime() {
+        if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
+        const notes = [523.25, 587.33, 659.25, 783.99, 987.77, 1046.5, 1174.66];
+        const freq = notes[Math.floor(Math.random() * notes.length)];
+        const now = audioCtx.currentTime;
+
+        const osc = audioCtx.createOscillator();
+        const overtone = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        const overGain = audioCtx.createGain();
+        overGain.gain.value = 0.18;
+
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.exponentialRampToValueAtTime(0.055, now + 0.04);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+
+        osc.connect(env);
+        overtone.connect(overGain);
+        overGain.connect(env);
+        env.connect(masterGain);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + 2.9);
+        overtone.stop(now + 2.9);
+      }
+
+      function scheduleChime() {
+        if (chimeTimer) clearTimeout(chimeTimer);
+        if (!soundOn) return;
+        const delay = 1400 + Math.random() * 2600;
+        chimeTimer = setTimeout(() => {
+          playStarChime();
+          scheduleChime();
+        }, delay);
+      }
+
+      const soundBtn = document.getElementById('sound-btn');
+      const soundIcon = document.getElementById('sound-icon');
+      const soundLabel = document.getElementById('sound-label');
+
+      function toggleSound() {
+        initAudio();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        soundOn = !soundOn;
+        const now = audioCtx.currentTime;
+        if (soundOn) {
+          masterGain.gain.cancelScheduledValues(now);
+          masterGain.gain.setTargetAtTime(soundVolume * 0.7, now, 0.5);
+          soundIcon.innerHTML = '&#128266;';
+          soundLabel.textContent = 'Space Sound: On';
+          soundBtn.classList.add('sound-active');
+          playStarChime();
+          scheduleChime();
+        } else {
+          masterGain.gain.cancelScheduledValues(now);
+          masterGain.gain.setTargetAtTime(0.0001, now, 0.3);
+          soundIcon.innerHTML = '&#128263;';
+          soundLabel.textContent = 'Space Sound: Off';
+          soundBtn.classList.remove('sound-active');
+          if (chimeTimer) clearTimeout(chimeTimer);
+        }
+      }
+      soundBtn.addEventListener('click', toggleSound);
+
+      // ==========================================
+      // 2. THREE.JS SCENE, CAMERA & RENDERER
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x06071a, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.08, 180);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      // ==========================================
+      // 3. PROCEDURAL TEXTURES (NO EXTERNAL FILES)
+      // ==========================================
+      function makeStarSpriteTexture(tint) {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.18, tint);
+        g.addColorStop(0.5, 'rgba(139,92,246,0.18)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+
+        // 4-point twinkle rays
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(64, 14); ctx.lineTo(64, 114);
+        ctx.moveTo(14, 64); ctx.lineTo(114, 64);
+        ctx.stroke();
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeNebulaTexture(color1, color2) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 125);
+        g.addColorStop(0, color1);
+        g.addColorStop(0.5, color2);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeWoodTexture(baseHex, grainHex) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = grainHex;
+        for (let i = 0; i < 42; i++) {
+          ctx.lineWidth = 1 + Math.random() * 2;
+          ctx.globalAlpha = 0.12 + Math.random() * 0.18;
+          ctx.beginPath();
+          const y = i * 6;
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(85, y + (Math.random() - 0.5) * 10, 170, y + (Math.random() - 0.5) * 10, 256, y);
+          ctx.stroke();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeExcretionBookPageTexture(isRight) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 640;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fbf6ea';
+        ctx.fillRect(0, 0, 512, 640);
+
+        ctx.strokeStyle = 'rgba(180, 160, 130, 0.25)';
+        ctx.lineWidth = 1;
+        for (let y = 90; y < 600; y += 26) {
+          ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(480, y); ctx.stroke();
+        }
+
+        if (!isRight) {
+          ctx.fillStyle = '#0f5132';
+          ctx.font = 'bold 28px Inter, sans-serif';
+          ctx.fillText('BIOLOGY: EXCRETION', 36, 54);
+          ctx.fillStyle = '#475569';
+          ctx.font = '600 15px Inter, sans-serif';
+          ctx.fillText('Excretory Products & Their Elimination', 36, 78);
+
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+          ctx.fillRect(36, 102, 340, 24);
+          ctx.fillStyle = '#1e293b';
+          ctx.font = 'bold 16px Inter, sans-serif';
+          ctx.fillText('• Nephron: Structural & functional unit', 40, 120);
+
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(140, 270, 62, 0.6, 5.7, false);
+          ctx.bezierCurveTo(155, 235, 155, 305, 140, 270);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+          ctx.fill();
+
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(280, 210, 22, 0.4, Math.PI * 1.6);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(298, 225);
+          ctx.lineTo(320, 225);
+          ctx.lineTo(320, 355);
+          ctx.arc(335, 355, 15, Math.PI, 0, true);
+          ctx.lineTo(350, 225);
+          ctx.lineTo(395, 225);
+          ctx.lineTo(395, 380);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(280, 210, 11, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '600 13px Inter, sans-serif';
+          ctx.fillText('Kidney', 115, 355);
+          ctx.fillText("Bowman's", 242, 178);
+          ctx.fillText('Capsule', 248, 193);
+          ctx.fillText('Loop of Henle', 292, 392);
+          ctx.fillText('Collecting Duct', 362, 408);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = '15px Inter, sans-serif';
+          ctx.fillText('1. Glomerular Filtration (125 mL/min)', 38, 468);
+          ctx.fillText('2. Selective Reabsorption (PCT, Loop)', 38, 498);
+          ctx.fillText('3. Tubular Secretion (H+, K+, NH3)', 38, 528);
+          ctx.fillText('4. Counter-Current Mechanism', 38, 558);
+        } else {
+          ctx.fillStyle = '#0f5132';
+          ctx.font = 'bold 24px Inter, sans-serif';
+          ctx.fillText('URINE FORMATION', 36, 54);
+          ctx.fillStyle = '#475569';
+          ctx.font = '600 15px Inter, sans-serif';
+          ctx.fillText('Chapter 19 · Human Physiology', 36, 78);
+
+          const lines = [
+            'Ultrafiltration occurs across 3 layers:',
+            '• Endothelium of glomerular blood vessels',
+            '• Epithelium of Bowman’s capsule (podocytes)',
+            '• Basement membrane between both layers',
+            '',
+            'PCT (Proximal Convoluted Tubule):',
+            'Reabsorbs nearly all essential nutrients,',
+            '70–80% of electrolytes and water.',
+            '',
+            'Regulation of Kidney Function:',
+            '• ADH (Vasopressin) prevents diuresis',
+            '• JGA & Renin-Angiotensin mechanism',
+            '• ANF causes vasodilation (checks BP)'
+          ];
+          ctx.font = '16px Inter, sans-serif';
+          lines.forEach((ln, i) => {
+            if (ln.startsWith('• ADH')) {
+              ctx.fillStyle = 'rgba(167, 243, 208, 0.55)';
+              ctx.fillRect(34, 108 + i * 28, 390, 22);
+              ctx.fillStyle = '#064e3b';
+            } else {
+              ctx.fillStyle = '#1e293b';
+            }
+            ctx.fillText(ln, 38, 125 + i * 28);
+          });
+
+          ctx.fillStyle = '#ec4899';
+          ctx.font = 'bold 18px Inter, sans-serif';
+          ctx.fillText('★ Revise for NEET!', 300, 585);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeAllenShirtTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#2d9d49';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+
+        ctx.fillStyle = '#112a46';
+        ctx.fillRect(108, 0, 40, 62);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(126, 12, 4, 44);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(156, 72, 62, 24);
+        ctx.fillStyle = '#14532d';
+        ctx.font = 'bold 15px Inter, sans-serif';
+        ctx.fillText('ALLEN', 162, 89);
+        ctx.fillStyle = '#112a46';
+        ctx.font = 'bold 7px Inter, sans-serif';
+        ctx.fillText('CAREER INSTITUTE', 156, 105);
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      // ==========================================
+      // 4. LIGHTING (SPACE AURA + WARM STUDY LAMP)
+      // ==========================================
+      const ambientLight = new THREE.AmbientLight(0x8b7fd8, 0.55);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xa5b4fc, 0x1e1b4b, 0.6);
+      scene.add(hemiLight);
+
+      const deskGlowLight = new THREE.PointLight(0xffdfb0, 1.05, 8, 1.6);
+      deskGlowLight.position.set(0, 1.48, 0.35);
+      deskGlowLight.castShadow = true;
+      deskGlowLight.shadow.mapSize.set(1024, 1024);
+      scene.add(deskGlowLight);
+
+      const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.7);
+      cyanRim.position.set(-4, 3.5, -2.5);
+      scene.add(cyanRim);
+
+      const violetRim = new THREE.DirectionalLight(0xe879f9, 0.65);
+      violetRim.position.set(4, 3.0, -2.0);
+      scene.add(violetRim);
+
+      const faceFill = new THREE.DirectionalLight(0xfff1f2, 0.55);
+      faceFill.position.set(0, 1.7, 3.5);
+      scene.add(faceFill);
+
+      // ==========================================
+      // 5. SPACE AURA ENVIRONMENT & TWINKLING CORNER STARS
+      // ==========================================
+      const skyGeo = new THREE.SphereGeometry(85, 32, 24);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        uniforms: {
+          uTopColor: { value: new THREE.Color(0x030414) },
+          uMidColor: { value: new THREE.Color(0x130b2e) },
+          uBottomColor: { value: new THREE.Color(0x070a24) }
+        },
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTopColor;
+          uniform vec3 uMidColor;
+          uniform vec3 uBottomColor;
+          varying vec3 vWorldPos;
+          void main() {
+            float h = normalize(vWorldPos).y;
+            vec3 col = mix(uMidColor, uTopColor, smoothstep(0.0, 0.75, h));
+            col = mix(col, uBottomColor, smoothstep(0.0, -0.6, h));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      const nebulaGroup = new THREE.Group();
+      const nebColors = [
+        ['rgba(139, 92, 246, 0.34)', 'rgba(88, 28, 135, 0.12)'],
+        ['rgba(56, 189, 248, 0.28)', 'rgba(30, 58, 138, 0.1)'],
+        ['rgba(236, 72, 153, 0.24)', 'rgba(131, 24, 67, 0.08)']
+      ];
+      const nebPositions = [
+        [-14, 7, -22, 22], [15, 8, -24, 24], [0, 12, -28, 28],
+        [-18, -2, -16, 18], [18, 2, -18, 20]
+      ];
+      nebPositions.forEach((p, idx) => {
+        const pair = nebColors[idx % nebColors.length];
+        const mat = new THREE.SpriteMaterial({
+          map: makeNebulaTexture(pair[0], pair[1]),
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.set(p[0], p[1], p[2]);
+        sp.scale.set(p[3], p[3], 1);
+        nebulaGroup.add(sp);
+      });
+      scene.add(nebulaGroup);
+
+      const starSprites = [];
+      const starTexWhite = makeStarSpriteTexture('#e0f2fe');
+      const starTexGold = makeStarSpriteTexture('#fef08a');
+      const starTexViolet = makeStarSpriteTexture('#e9d5ff');
+      const starTextures = [starTexWhite, starTexGold, starTexViolet];
+
+      function addTwinklingStar(x, y, z, baseSize) {
+        const mat = new THREE.SpriteMaterial({
+          map: starTextures[Math.floor(Math.random() * starTextures.length)],
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.set(x, y, z);
+        sp.scale.set(baseSize, baseSize, 1);
+        scene.add(sp);
+        starSprites.push({
+          sprite: sp,
+          baseSize,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1.6 + Math.random() * 3.2
+        });
+      }
+
+      for (let i = 0; i < 36; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = side * (3.8 + Math.random() * 6.5);
+        const y = 2.4 + Math.random() * 4.2;
+        const z = -6.0 - Math.random() * 10.0;
+        addTwinklingStar(x, y, z, 0.48 + Math.random() * 0.58);
+      }
+      for (let i = 0; i < 95; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const r = 18 + Math.random() * 28;
+        addTwinklingStar(
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.cos(phi),
+          r * Math.sin(phi) * Math.sin(theta),
+          0.32 + Math.random() * 0.55
+        );
+      }
+
+      const dustCount = 420;
+      const dustGeo = new THREE.BufferGeometry();
+      const dustPos = new Float32Array(dustCount * 3);
+      for (let i = 0; i < dustCount; i++) {
+        dustPos[i * 3] = (Math.random() - 0.5) * 14;
+        dustPos[i * 3 + 1] = Math.random() * 5.5 - 0.5;
+        dustPos[i * 3 + 2] = (Math.random() - 0.5) * 14;
+      }
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      const dustMat = new THREE.PointsMaterial({
+        color: 0xe0e7ff,
+        map: starTexWhite,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const stardust = new THREE.Points(dustGeo, dustMat);
+      scene.add(stardust);
+
+      const platformGroup = new THREE.Group();
+      const discGeo = new THREE.CylinderGeometry(2.65, 2.85, 0.08, 64);
+      const discMat = new THREE.MeshStandardMaterial({
+        color: 0x10132e,
+        roughness: 0.35,
+        metalness: 0.65
+      });
+      const disc = new THREE.Mesh(discGeo, discMat);
+      disc.position.y = -0.04;
+      disc.receiveShadow = true;
+      platformGroup.add(disc);
+
+      const ringGeo = new THREE.RingGeometry(2.62, 2.74, 72);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x8b5cf6,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.65
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.005;
+      platformGroup.add(ring);
+      scene.add(platformGroup);
+
+      // ==========================================
+      // 6. BENCH & DESK IN THE MIDDLE
+      // ==========================================
+      const woodTex = makeWoodTexture('#9a6842', '#6b4226');
+      const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.55, metalness: 0.08 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.78 });
+
+      const benchGroup = new THREE.Group();
+      benchGroup.position.set(0, 0, -0.52);
+
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.055, 0.44), woodMat);
+      seat.position.set(0, 0.46, 0);
+      seat.castShadow = true; seat.receiveShadow = true;
+      benchGroup.add(seat);
+
+      const backRest = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.24, 0.045), woodMat);
+      backRest.position.set(0, 0.80, -0.20);
+      backRest.rotation.x = -0.08;
+      backRest.castShadow = true;
+      benchGroup.add(backRest);
+
+      [-0.68, 0.68].forEach(lx => {
+        const legFront = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 12), metalMat);
+        legFront.position.set(lx, 0.23, 0.16);
+        benchGroup.add(legFront);
+
+        const legBack = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.86, 12), metalMat);
+        legBack.position.set(lx, 0.43, -0.19);
+        benchGroup.add(legBack);
+
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.36), metalMat);
+        brace.position.set(lx, 0.18, -0.01);
+        benchGroup.add(brace);
+      });
+      scene.add(benchGroup);
+
+      const deskGroup = new THREE.Group();
+      deskGroup.position.set(0, 0, 0.28);
+
+      const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.055, 0.68), woodMat);
+      deskTop.position.set(0, 0.76, 0);
+      deskTop.castShadow = true; deskTop.receiveShadow = true;
+      deskGroup.add(deskTop);
+
+      const deskShelf = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.025, 0.45), metalMat);
+      deskShelf.position.set(0, 0.56, 0.04);
+      deskGroup.add(deskShelf);
+
+      [[-0.78, -0.26], [0.78, -0.26], [-0.78, 0.26], [0.78, 0.26]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.76, 12), metalMat);
+        leg.position.set(lx, 0.38, lz);
+        leg.castShadow = true;
+        deskGroup.add(leg);
+      });
+
+      // ==========================================
+      // 7. BOOKS ON DESK + OPEN EXCRETION BIO BOOK IN THE MIDDLE
+      // ==========================================
+      function addClosedBook(x, y, z, w, h, d, color, rotY) {
+        const grp = new THREE.Group();
+        const coverMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
+        const pagesMat = new THREE.MeshStandardMaterial({ color: 0xf8f4e8, roughness: 0.8 });
+        const cover = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), coverMat);
+        cover.castShadow = true; cover.receiveShadow = true;
+        grp.add(cover);
+        const pages = new THREE.Mesh(new THREE.BoxGeometry(w - 0.016, h * 0.78, d - 0.012), pagesMat);
+        pages.position.x = 0.005;
+        grp.add(pages);
+        grp.position.set(x, y, z);
+        grp.rotation.y = rotY;
+        deskGroup.add(grp);
+      }
+
+      addClosedBook(-0.58, 0.815, 0.04, 0.26, 0.048, 0.34, 0x166534, 0.14);
+      addClosedBook(-0.57, 0.860, 0.05, 0.24, 0.042, 0.31, 0x1e3a8a, -0.08);
+      addClosedBook(-0.59, 0.898, 0.03, 0.22, 0.034, 0.28, 0x7c2d12, 0.22);
+
+      addClosedBook(0.58, 0.810, 0.08, 0.24, 0.038, 0.32, 0x4c1d95, -0.18);
+      addClosedBook(0.56, 0.842, 0.06, 0.21, 0.026, 0.28, 0x0f766e, 0.09);
+
+      const pen = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.005, 0.17, 10),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.3 })
+      );
+      pen.rotation.z = Math.PI / 2;
+      pen.rotation.y = 0.45;
+      pen.position.set(0.32, 0.794, 0.16);
+      deskGroup.add(pen);
+
+      const orbGroup = new THREE.Group();
+      orbGroup.position.set(0.68, 0.87, -0.16);
+      const orbStand = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.03, 18), metalMat);
+      orbStand.position.y = -0.065;
+      orbGroup.add(orbStand);
+      const orbMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.062, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      );
+      orbGroup.add(orbMesh);
+      deskGroup.add(orbGroup);
+
+      const openBook = new THREE.Group();
+      openBook.position.set(0, 0.792, 0.02);
+
+      const bookCoverMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.55 });
+      const leftCover = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.012, 0.34), bookCoverMat);
+      leftCover.position.set(-0.135, 0, 0);
+      leftCover.rotation.z = 0.04;
+      openBook.add(leftCover);
+
+      const rightCover = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.012, 0.34), bookCoverMat);
+      rightCover.position.set(0.135, 0, 0);
+      rightCover.rotation.z = -0.04;
+      openBook.add(rightCover);
+
+      const pageLeftMat = new THREE.MeshStandardMaterial({
+        map: makeExcretionBookPageTexture(false),
+        roughness: 0.78
+      });
+      const pageRightMat = new THREE.MeshStandardMaterial({
+        map: makeExcretionBookPageTexture(true),
+        roughness: 0.78
+      });
+
+      const leftPage = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.018, 0.32), [
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        pageLeftMat,
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 })
+      ]);
+      leftPage.position.set(-0.13, 0.014, 0);
+      leftPage.rotation.z = 0.06;
+      leftPage.castShadow = true;
+      openBook.add(leftPage);
+
+      const rightPage = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.018, 0.32), [
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        pageRightMat,
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 }),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe0 })
+      ]);
+      rightPage.position.set(0.13, 0.014, 0);
+      rightPage.rotation.z = -0.06;
+      rightPage.castShadow = true;
+      openBook.add(rightPage);
+
+      deskGroup.add(openBook);
+      scene.add(deskGroup);
+
+      // ==========================================
+      // 8. TWO GIRLS IN ALLEN UNIFORM ON THE BENCH
+      // ==========================================
+      const allenShirtTex = makeAllenShirtTexture();
+      const shirtMat = new THREE.MeshStandardMaterial({ map: allenShirtTex, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.72 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c7a8, roughness: 0.58 });
+      const hairMatDark = new THREE.MeshStandardMaterial({ color: 0x1c1412, roughness: 0.52 });
+      const hairMatWavy = new THREE.MeshStandardMaterial({ color: 0x241714, roughness: 0.48 });
+
+      function createGirl({ isWavy, hasSpecsOnNose, blushIntensity }) {
+        const girl = new THREE.Group();
+
+        const hips = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.12, 0.24), pantsMat);
+        hips.position.set(0, 0.54, -0.02);
+        hips.castShadow = true;
+        girl.add(hips);
+
+        [-0.082, 0.082].forEach(lx => {
+          const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.055, 0.34, 14), pantsMat);
+          thigh.rotation.x = Math.PI / 2;
+          thigh.position.set(lx, 0.53, 0.15);
+          thigh.castShadow = true;
+          girl.add(thigh);
+
+          const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.042, 0.42, 14), pantsMat);
+          shin.position.set(lx, 0.28, 0.30);
+          shin.castShadow = true;
+          girl.add(shin);
+
+          const shoe = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.05, 0.15),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
+          );
+          shoe.position.set(lx, 0.04, 0.34);
+          girl.add(shoe);
+        });
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.138, 0.40, 18), shirtMat);
+        torso.scale.set(1.12, 1, 0.76);
+        torso.position.set(0, 0.78, -0.02);
+        torso.castShadow = true;
+        girl.add(torso);
+
+        const collar = new THREE.Mesh(
+          new THREE.TorusGeometry(0.072, 0.018, 10, 22),
+          new THREE.MeshStandardMaterial({ color: 0x112a46, roughness: 0.6 })
+        );
+        collar.rotation.x = Math.PI / 2;
+        collar.position.set(0, 0.97, -0.01);
+        girl.add(collar);
+
+        const lanyard = new THREE.Mesh(
+          new THREE.TorusGeometry(0.095, 0.006, 8, 24, Math.PI * 1.15),
+          new THREE.MeshStandardMaterial({ color: 0x15803d })
+        );
+        lanyard.position.set(0, 0.87, 0.088);
+        lanyard.rotation.z = Math.PI * 0.92;
+        girl.add(lanyard);
+
+        // Front ALLEN Uniform Chest Badge
+        const badgeCanvas = document.createElement('canvas');
+        badgeCanvas.width = 128; badgeCanvas.height = 48;
+        const bctx = badgeCanvas.getContext('2d');
+        bctx.fillStyle = '#ffffff';
+        bctx.fillRect(0, 0, 128, 48);
+        bctx.fillStyle = '#14532d';
+        bctx.font = 'bold 28px Inter, sans-serif';
+        bctx.fillText('ALLEN', 16, 33);
+        const badgeMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.075, 0.028),
+          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(badgeCanvas) })
+        );
+        badgeMesh.position.set(0.062, 0.87, 0.106);
+        girl.add(badgeMesh);
+
+        [-1, 1].forEach(side => {
+          const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), shirtMat);
+          shoulder.position.set(side * 0.145, 0.93, -0.01);
+          girl.add(shoulder);
+
+          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.13, 12), shirtMat);
+          sleeve.position.set(side * 0.165, 0.88, 0.02);
+          sleeve.rotation.z = side * -0.25;
+          sleeve.rotation.x = 0.35;
+          girl.add(sleeve);
+
+          const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 12), skinMat);
+          elbow.position.set(side * 0.175, 0.82, 0.05);
+          girl.add(elbow);
+
+          const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.026, 0.23, 12), skinMat);
+          forearm.position.set(side * 0.145, 0.77, 0.15);
+          forearm.rotation.x = 1.15;
+          forearm.rotation.z = side * 0.25;
+          girl.add(forearm);
+
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 12), skinMat);
+          hand.position.set(side * 0.112, 0.73, 0.255);
+          girl.add(hand);
+        });
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.10, 14), skinMat);
+        neck.position.set(0, 1.01, -0.01);
+        girl.add(neck);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.13, 0.0);
+
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.128, 28, 24), skinMat);
+        headMesh.scale.set(0.95, 1.06, 0.96);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.04, 10), skinMat);
+        nose.rotation.x = Math.PI / 2.2;
+        nose.position.set(0, -0.01, 0.128);
+        headGroup.add(nose);
+
+        [-0.044, 0.044].forEach(ex => {
+          const eyeWhite = new THREE.Mesh(
+            new THREE.SphereGeometry(0.021, 16, 16),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          eyeWhite.scale.set(1, 0.88, 0.65);
+          eyeWhite.position.set(ex, 0.018, 0.108);
+          headGroup.add(eyeWhite);
+
+          const iris = new THREE.Mesh(
+            new THREE.SphereGeometry(0.013, 14, 14),
+            new THREE.MeshBasicMaterial({ color: 0x2b1810 })
+          );
+          iris.scale.set(1, 1, 0.6);
+          iris.position.set(ex, 0.018, 0.117);
+          headGroup.add(iris);
+
+          const catchlight = new THREE.Mesh(
+            new THREE.SphereGeometry(0.004, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          catchlight.position.set(ex + 0.004, 0.023, 0.123);
+          headGroup.add(catchlight);
+
+          const brow = new THREE.Mesh(
+            new THREE.BoxGeometry(0.036, 0.006, 0.008),
+            isWavy ? hairMatWavy : hairMatDark
+          );
+          brow.position.set(ex, 0.048, 0.112);
+          brow.rotation.z = ex < 0 ? 0.06 : -0.06;
+          headGroup.add(brow);
+        });
+
+        const mouthMat = new THREE.MeshStandardMaterial({
+          color: isWavy ? 0xe07a8a : 0xd4847c,
+          roughness: 0.45
+        });
+        const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.005, 8, 16, Math.PI), mouthMat);
+        mouth.position.set(0, -0.050, 0.114);
+        mouth.rotation.x = Math.PI;
+        if (!isWavy) {
+          mouth.scale.set(0.85, 0.35, 1);
+        } else {
+          mouth.scale.set(1.05, 0.85, 1);
+        }
+        headGroup.add(mouth);
+
+        const blushMat = new THREE.MeshBasicMaterial({
+          color: 0xf43f5e,
+          transparent: true,
+          opacity: blushIntensity
+        });
+        [-0.065, 0.065].forEach(bx => {
+          const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.026, 16), blushMat);
+          cheek.position.set(bx, -0.020, 0.106);
+          cheek.rotation.y = bx < 0 ? -0.45 : 0.45;
+          headGroup.add(cheek);
+        });
+
+        if (hasSpecsOnNose) {
+          const specsGroup = new THREE.Group();
+          const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
+          const lensMat = new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.08,
+            metalness: 0.2
+          });
+
+          [-0.043, 0.043].forEach(lx => {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0032, 8, 24), frameMat);
+            rim.position.set(lx, 0, 0);
+            specsGroup.add(rim);
+
+            const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 20), lensMat);
+            lens.position.set(lx, 0, 0);
+            specsGroup.add(lens);
+
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.12), frameMat);
+            arm.position.set(lx + (lx < 0 ? -0.025 : 0.025), 0.008, -0.058);
+            specsGroup.add(arm);
+          });
+
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0032, 0.0032), frameMat);
+          bridge.position.set(0, 0.004, 0);
+          specsGroup.add(bridge);
+
+          specsGroup.position.set(0, -0.013, 0.140);
+          specsGroup.rotation.x = 0.26;
+          headGroup.add(specsGroup);
+        }
+
+        if (!isWavy) {
+          const hairCap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.135, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.56),
+            hairMatDark
+          );
+          hairCap.position.set(0, 0.025, -0.022);
+          hairCap.rotation.x = -0.38;
+          headGroup.add(hairCap);
+
+          const backHair = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.125, 0.142, 0.34, 16, 1, false, Math.PI * 0.65, Math.PI * 0.7),
+            hairMatDark
+          );
+          backHair.position.set(0, -0.12, -0.02);
+          headGroup.add(backHair);
+
+          [-0.112, 0.112].forEach(sx => {
+            const sideLock = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.28, 10), hairMatDark);
+            sideLock.position.set(sx, -0.09, -0.035);
+            headGroup.add(sideLock);
+          });
+        } else {
+          const hairCap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.140, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.58),
+            hairMatWavy
+          );
+          hairCap.position.set(0, 0.026, -0.024);
+          hairCap.rotation.x = -0.38;
+          headGroup.add(hairCap);
+
+          for (let s = -4; s <= 4; s++) {
+            const angle = (s / 4) * 1.15;
+            const strandGroup = new THREE.Group();
+            for (let seg = 0; seg < 6; seg++) {
+              const waveX = Math.sin(seg * 1.35 + s) * 0.016;
+              const segMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.034 - seg * 0.002, 10, 10),
+                hairMatWavy
+              );
+              segMesh.scale.set(1, 1.35, 0.85);
+              segMesh.position.set(waveX, -seg * 0.048, 0);
+              strandGroup.add(segMesh);
+            }
+            const radius = 0.118;
+            strandGroup.position.set(
+              Math.sin(angle) * radius,
+              -0.01,
+              -Math.cos(angle) * radius - 0.01
+            );
+            headGroup.add(strandGroup);
+          }
+        }
+
+        girl.add(headGroup);
+        return { girl, headGroup, blushMat };
+      }
+
+      const specsGirl = createGirl({ isWavy: false, hasSpecsOnNose: true, blushIntensity: 0.08 });
+      specsGirl.girl.position.set(-0.27, 0, -0.50);
+      specsGirl.girl.rotation.y = 0.34;
+      specsGirl.headGroup.rotation.y = 0.92;
+      scene.add(specsGirl.girl);
+
+      const wavyGirl = createGirl({ isWavy: true, hasSpecsOnNose: false, blushIntensity: 0.58 });
+      wavyGirl.girl.position.set(0.27, 0, -0.50);
+      wavyGirl.girl.rotation.y = -0.34;
+      wavyGirl.headGroup.rotation.y = -0.92;
+      scene.add(wavyGirl.girl);
+
+      // ==========================================
+      // 9. ORBIT CONTROLS & CAMERA PRESETS
+      // ==========================================
+      const presets = {
+        overview: { pos: new THREE.Vector3(0.0, 1.48, 2.35), target: new THREE.Vector3(0, 0.88, -0.15) },
+        gaze: { pos: new THREE.Vector3(0.0, 1.24, 0.58), target: new THREE.Vector3(0, 1.12, -0.50) },
+        overspecs: { pos: new THREE.Vector3(-0.32, 1.21, -0.26), target: new THREE.Vector3(0.27, 1.13, -0.50) },
+        book: { pos: new THREE.Vector3(0.0, 1.35, 0.72), target: new THREE.Vector3(0, 0.80, 0.30) },
+        corners: { pos: new THREE.Vector3(0.0, 1.15, 3.35), target: new THREE.Vector3(0, 1.35, -1.2) }
+      };
+
+      let spherical = new THREE.Spherical();
+      let target = presets.overview.target.clone();
+      let desiredTarget = target.clone();
+      let desiredPos = presets.overview.pos.clone();
+      let isTransitioning = false;
+      let autoDrift = true;
+
+      function syncSphericalFromCamera() {
+        const offset = camera.position.clone().sub(target);
+        spherical.setFromVector3(offset);
+      }
+      camera.position.copy(presets.overview.pos);
+      camera.lookAt(target);
+      syncSphericalFromCamera();
+
+      let isDragging = false;
+      let isPanning = false;
+      let prevX = 0, prevY = 0;
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        isPanning = e.button === 2 || e.shiftKey;
+        isTransitioning = false;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        if (isPanning) {
+          const panSpeed = 0.0025 * spherical.radius;
+          const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+          const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+          target.addScaledVector(right, -dx * panSpeed);
+          target.addScaledVector(up, dy * panSpeed);
+          camera.position.addScaledVector(right, -dx * panSpeed);
+          camera.position.addScaledVector(up, dy * panSpeed);
+        } else {
+          spherical.theta -= dx * 0.0065;
+          spherical.phi = Math.max(0.15, Math.min(Math.PI * 0.49, spherical.phi - dy * 0.0065));
+          const offset = new THREE.Vector3().setFromSpherical(spherical);
+          camera.position.copy(target).add(offset);
+          camera.lookAt(target);
+        }
+      });
+
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        isTransitioning = false;
+        spherical.radius = Math.max(0.45, Math.min(7.5, spherical.radius + e.deltaY * 0.0022));
+        const offset = new THREE.Vector3().setFromSpherical(spherical);
+        camera.position.copy(target).add(offset);
+        camera.lookAt(target);
+      }, { passive: false });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const p = presets[btn.dataset.preset];
+          desiredPos.copy(p.pos);
+          desiredTarget.copy(p.target);
+          isTransitioning = true;
+        });
+      });
+
+      // ==========================================
+      // 10. UI CONTROLS
+      // ==========================================
+      const togglePanelBtn = document.getElementById('toggle-panel-btn');
+      const settingsPanel = document.getElementById('settings-panel');
+      togglePanelBtn.addEventListener('click', () => {
+        settingsPanel.classList.toggle('hidden');
+        settingsPanel.classList.toggle('flex');
+      });
+
+      const blushSlider = document.getElementById('blush-slider');
+      const blushVal = document.getElementById('blush-val');
+      let blushFactor = 0.85;
+      blushSlider.addEventListener('input', () => {
+        blushFactor = Number(blushSlider.value) / 100;
+        blushVal.textContent = `${blushSlider.value}%`;
+        wavyGirl.blushMat.opacity = 0.08 + blushFactor * 0.65;
+      });
+
+      const twinkleSlider = document.getElementById('twinkle-slider');
+      const twinkleVal = document.getElementById('twinkle-val');
+      let twinkleFactor = 0.8;
+      twinkleSlider.addEventListener('input', () => {
+        twinkleFactor = Number(twinkleSlider.value) / 100;
+        twinkleVal.textContent = `${twinkleSlider.value}%`;
+      });
+
+      const volSlider = document.getElementById('vol-slider');
+      const volVal = document.getElementById('vol-val');
+      volSlider.addEventListener('input', () => {
+        soundVolume = Number(volSlider.value) / 100;
+        volVal.textContent = `${volSlider.value}%`;
+        if (soundOn && masterGain && audioCtx) {
+          masterGain.gain.setTargetAtTime(soundVolume * 0.7, audioCtx.currentTime, 0.1);
+        }
+      });
+
+      const driftBtn = document.getElementById('drift-btn');
+      driftBtn.addEventListener('click', () => {
+        autoDrift = !autoDrift;
+        driftBtn.textContent = autoDrift ? 'On' : 'Off';
+      });
+
+      // ==========================================
+      // 11. ANIMATION LOOP & RESIZE
+      // ==========================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+
+        if (isTransitioning) {
+          camera.position.lerp(desiredPos, 0.07);
+          target.lerp(desiredTarget, 0.07);
+          camera.lookAt(target);
+          if (camera.position.distanceTo(desiredPos) < 0.012 && target.distanceTo(desiredTarget) < 0.012) {
+            isTransitioning = false;
+            syncSphericalFromCamera();
+          }
+        } else if (autoDrift && !isDragging) {
+          spherical.theta += Math.sin(t * 0.22) * 0.00045;
+          const offset = new THREE.Vector3().setFromSpherical(spherical);
+          camera.position.copy(target).add(offset);
+          camera.lookAt(target);
+        }
+
+        for (let i = 0; i < starSprites.length; i++) {
+          const s = starSprites[i];
+          const pulse = 0.55 + 0.45 * Math.sin(t * s.speed + s.phase);
+          const scale = s.baseSize * (0.72 + 0.52 * pulse * twinkleFactor);
+          s.sprite.scale.set(scale, scale, 1);
+          s.sprite.material.opacity = 0.35 + 0.65 * pulse * twinkleFactor;
+        }
+
+        stardust.rotation.y = t * 0.018;
+        nebulaGroup.rotation.z = Math.sin(t * 0.05) * 0.04;
+
+        wavyGirl.headGroup.position.y = 1.13 + Math.sin(t * 1.8) * 0.0025;
+        specsGirl.headGroup.position.y = 1.13 + Math.sin(t * 1.6 + 1.0) * 0.0022;
+        wavyGirl.blushMat.opacity = (0.08 + blushFactor * 0.62) * (0.92 + 0.08 * Math.sin(t * 2.4));
+
+        deskGlowLight.intensity = 1.02 + Math.sin(t * 2.1) * 0.08;
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    });
+  </script>
+</body>
+</html>
